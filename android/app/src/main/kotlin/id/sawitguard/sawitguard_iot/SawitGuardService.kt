@@ -28,9 +28,6 @@ import com.google.firebase.database.DatabaseError
 import com.google.firebase.database.DatabaseReference
 import com.google.firebase.database.FirebaseDatabase
 import com.google.firebase.database.ValueEventListener
-import java.util.concurrent.Executors
-import java.util.concurrent.ScheduledExecutorService
-import java.util.concurrent.TimeUnit
 
 class SawitGuardService : Service() {
 
@@ -506,8 +503,9 @@ class SawitGuardService : Service() {
 
     override fun onDestroy() {
         instance = null
-        scheduledExecutor?.shutdownNow()
-        scheduledExecutor = null
+        try {
+            devicesListener?.let { devicesRef?.removeEventListener(it) }
+        } catch (ignored: Exception) {}
         stopIntrusionAlarm()
         stopSilentKeepAlive()
         try {
