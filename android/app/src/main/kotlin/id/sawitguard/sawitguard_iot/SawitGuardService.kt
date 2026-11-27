@@ -83,9 +83,6 @@ class SawitGuardService : Service() {
     private var rootListener: ValueEventListener? = null
     private var devicesListener: ValueEventListener? = null
 
-    // Gunakan background thread executor murni agar tidak terpengaruh looper utama / aplikasi lain
-    private var scheduledExecutor: ScheduledExecutorService? = null
-
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
@@ -98,16 +95,12 @@ class SawitGuardService : Service() {
         startAsForeground()
         startSilentKeepAlive()
         initFirebase()
-        startBackgroundPoller()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         Log.d(TAG, "SawitGuardService onStartCommand dipanggil")
         startAsForeground()
         startSilentKeepAlive()
-        if (scheduledExecutor == null || scheduledExecutor!!.isShutdown) {
-            startBackgroundPoller()
-        }
         return START_STICKY
     }
 
@@ -189,7 +182,7 @@ class SawitGuardService : Service() {
 
         var fgsType = 0
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            fgsType = ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC or ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+            fgsType = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
         }
 
         try {
@@ -260,24 +253,7 @@ class SawitGuardService : Service() {
         }
     }
 
-    private fun startBackgroundPoller() {
-        scheduledExecutor?.shutdownNow()
-        scheduledExecutor = Executors.newSingleThreadScheduledExecutor()
 
-        scheduledExecutor?.scheduleWithFixedDelay({
-            try {
-                database?.goOnline()
-                val task = devicesRef?.get()
-                if (task != null) {
-                    // Tasks.await berjalan sinkron murni di thread latar belakang tanpa bergantung pada UI Looper
-                    val snapshot = Tasks.await(task, 3, TimeUnit.SECONDS)
-                    processSnapshot(snapshot)
-                }
-            } catch (ignored: Exception) {
-                // Timeout atau jeda jaringan wajar, siklus berikutnya akan mencoba kembali
-            }
-        }, 1, 1, TimeUnit.SECONDS) // Jalankan setiap 1 detik di thread background independen
-    }
 
     /**
      * Memindai status intrusi secara rekursif sehingga format atau struktur apapun tertangkap seketika
@@ -382,13 +358,8 @@ class SawitGuardService : Service() {
             Log.e(TAG, "Error audio focus: ${e.message}")
         }
 
-        // 3. Maksimalkan Volume Alarm di HP ke 100%
-        try {
-            val maxVol = audioManager.getStreamMaxVolume(AudioManager.STREAM_ALARM)
-            audioManager.setStreamVolume(AudioManager.STREAM_ALARM, maxVol, 0)
-        } catch (e: Exception) {
-            Log.e(TAG, "Gagal mengatur volume alarm: ${e.message}")
-        }
+        // 3. Audio diputar pada saluran ALARM sesuai pengaturan perangkat pengguna
+
 
         // 4. Putar Suara Sirine Pemadam Kebakaran dengan Saluran ALARM
         if (!isMutedByUser) {

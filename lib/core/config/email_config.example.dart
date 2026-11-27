@@ -1,8 +1,8 @@
 // lib/core/config/email_config.example.dart
-/// TEMPLATE KONFIGURASI RESMI - SAWITGUARD IOT
-/// File ini adalah contoh konfigurasi untuk repository publik.
-/// Untuk lingkungan lokal, buat salinan file ini menjadi `email_config.dart`
-/// dan masukkan kredensial SMTP Gmail resmi Anda.
+// TEMPLATE KONFIGURASI RESMI - SAWITGUARD IOT
+// File ini adalah contoh konfigurasi untuk repository publik.
+// Untuk lingkungan lokal, buat salinan file ini menjadi `email_config.dart`
+// dan masukkan kredensial SMTP Gmail resmi Anda.
 
 class EmailConfig {
   /// Metode aktif: 'smtp' (Google Gmail SMTP Resmi)

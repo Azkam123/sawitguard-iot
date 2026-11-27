@@ -72,18 +72,40 @@ Masukkan data awal ini secara manual di **Realtime Database → Data**:
 ```json
 {
   "devices": {
-    "node_selatan_01": {
-      "nama_lokasi": "Blok Selatan Parit Gajah",
-      "status": "AMAN",
-      "baterai": 88,
-      "sinyal_rssi": -98,
-      "last_updated": 1726733245
-    },
     "node_utara_02": {
-      "nama_lokasi": "Blok Utara Jalan Traktor",
+      "nama_lokasi": "Blok Utara - Jalan Traktor",
       "status": "AMAN",
       "baterai": 94,
-      "sinyal_rssi": -104,
+      "sinyal_rssi": -98,
+      "pir_status": "Standby (Normal)",
+      "laser_status": "Terhubung (Normal)",
+      "last_updated": 1726733245
+    },
+    "node_selatan_01": {
+      "nama_lokasi": "Blok Selatan - Parit Gajah",
+      "status": "AMAN",
+      "baterai": 88,
+      "sinyal_rssi": -94,
+      "pir_status": "Standby (Normal)",
+      "laser_status": "Terhubung (Normal)",
+      "last_updated": 1726733245
+    },
+    "node_timur_03": {
+      "nama_lokasi": "Blok Timur - Batas Kanal",
+      "status": "AMAN",
+      "baterai": 91,
+      "sinyal_rssi": -92,
+      "pir_status": "Standby (Normal)",
+      "laser_status": "Terhubung (Normal)",
+      "last_updated": 1726733245
+    },
+    "node_barat_04": {
+      "nama_lokasi": "Blok Barat - Akses Rel Lori",
+      "status": "AMAN",
+      "baterai": 85,
+      "sinyal_rssi": -96,
+      "pir_status": "Standby (Normal)",
+      "laser_status": "Terhubung (Normal)",
       "last_updated": 1726733245
     }
   }

@@ -8,10 +8,10 @@ class EmailConfig {
   static const String senderEmail = 'mohhasan9998@gmail.com';
   static const String senderName = 'SawitGuard IoT Security';
 
-  /// Sandi Aplikasi Google 16-digit resmi (Gunakan sandi aktif di lingkungan lokal)
+  /// Sandi Aplikasi Google 16-digit (DIKOSONGKAN / DISENSOR UNTUK KEAMANAN)
   static const String senderPassword = 'GANTI_DENGAN_16_DIGIT_APP_PASSWORD';
 
-  /// === METODE CADANGAN: BREVO REST API ===
+  /// === METODE CADANGAN: BREVO REST API (DISENSOR UNTUK KEAMANAN) ===
   static const String brevoApiKey = 'GANTI_DENGAN_BREVO_API_KEY';
 
   /// Cek apakah metode pengiriman sudah siap

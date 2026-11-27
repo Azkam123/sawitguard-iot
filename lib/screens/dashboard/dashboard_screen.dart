@@ -801,7 +801,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               _buildSheetRow('Sinyal LoRa (RSSI)', '${device.sinyalRssi ?? -98} dBm (${device.signalQuality})'),
               _buildSheetRow('Kapasitas Baterai', '${device.baterai}% • Tegangan ~3.8V Li-ion'),
               _buildSheetRow('Sensor PIR Gerak', device.pirStatus ?? 'Standby (Normal)'),
-              _buildSheetRow('Sensor Laser Perimeter', device.laserStatus ?? 'Terhubung (Normal)'),
+              _buildSheetRow('Sensor Radar Microwave', device.radarStatus ?? 'Standby (Normal)'),
               _buildSheetRow('Ping Terakhir', DateFormatter.toReadable(device.lastUpdated)),
               const SizedBox(height: 20),
               SizedBox(
@@ -1139,11 +1139,11 @@ class _DeviceCard extends StatelessWidget {
                       color: AppColors.borderSubtle,
                     ),
                     const SizedBox(width: 8),
-                    // Laser
+                    // Radar Microwave RCWL-0516
                     Expanded(
                       child: Row(
                         children: [
-                          Icon(Icons.stream_rounded,
+                          Icon(Icons.radar_rounded,
                               size: 13,
                               color: isIntrusi
                                   ? AppColors.danger
@@ -1151,7 +1151,7 @@ class _DeviceCard extends StatelessWidget {
                           const SizedBox(width: 5),
                           Flexible(
                             child: Text(
-                              'Laser: ${device.laserStatus ?? 'Terhubung'}',
+                              'Radar: ${device.radarStatus ?? 'Standby'}',
                               style: TextStyle(
                                 color: isIntrusi
                                     ? AppColors.danger

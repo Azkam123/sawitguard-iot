@@ -8,7 +8,11 @@
     },
     "devices": {
       ".read": "auth !== null",
-      ".write": "auth !== null"
+      "$nodeId": {
+        // Hanya izinkan pembaruan status jika pengguna terotentikasi,
+        // dan cegah manipulasi nama lokasi atau penghapusan node sembarangan
+        ".write": "auth !== null && (!data.exists() || newData.child('nama_lokasi').val() === data.child('nama_lokasi').val())"
+      }
     },
     "history_logs": {
       ".read": "auth !== null",
@@ -16,8 +20,9 @@
       ".indexOn": ["timestamp", "device_id"]
     },
     "otp_verifications": {
-      ".read": true,
-      ".write": true
+      // DITUTUP DARI AKSES PUBLIK: Mencegah siapapun membaca kode OTP orang lain
+      ".read": false,
+      ".write": false
     }
   }
 }

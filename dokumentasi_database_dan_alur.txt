@@ -1,0 +1,259 @@
+================================================================================
+DOKUMENTASI SISTEM BASIS DATA & ALUR NOTIFIKASI SAWITGUARD IOT
+================================================================================
+Proyek       : SawitGuard IoT - Sistem Deteksi Intrusi Perkebunan Kelapa Sawit
+Platform     : Flutter Mobile (Android), Firebase Realtime Database, LoRa Edge
+Tanggal Rilis: 2026-11-27
+Status Audit : Dokumen Teknis Arsitektur & Audit Sistem Keamanan
+================================================================================
+
+
+--------------------------------------------------------------------------------
+BAGIAN A: STRUKTUR FIREBASE REALTIME DATABASE YANG DIGUNAKAN
+--------------------------------------------------------------------------------
+
+URL Basis Data Aktif:
+https://sawitguard-iot-prod-default-rtdb.asia-southeast1.firebasedatabase.app
+
+Struktur database menggunakan model NoSQL JSON Tree yang datar (flat) untuk
+mengoptimalkan kecepatan sinkronisasi streaming WebSocket ke perangkat seluler.
+Database terdiri dari simpul (node) utama berikut:
+
+1. Simpul /devices
+   Menyimpan data telemetri dan status keamanan dari node sensor perimeter
+   perkebunan yang dikirimkan oleh Gateway ESP32 melalui LoRa:
+   - node_selatan_01 : Blok Selatan - Parit Gajah (Node Penelitian Utama)
+   - node_utara_02   : Blok Utara - Jalan Traktor (Node Penelitian Kedua)
+   (Arsitektur mendukung penambahan node secara dinamis tanpa mengubah skema).
+
+2. Simpul /users/{UID}
+   Menyimpan profil akun pengelola perkebunan yang terdaftar melalui Firebase
+   Authentication dan verifikasi OTP email resmi. Akses baca dan tulis dibatasi
+   hanya untuk pemilik UID yang bersangkutan melalui Firebase Security Rules.
+
+3. Simpul /history_logs/{logId}
+   Menyimpan catatan riwayat intrusi dan audit trail permanen sebagai bukti
+   kronologis insiden atau indikasi pencurian buah kelapa sawit di lapangan.
+
+
+--------------------------------------------------------------------------------
+BAGIAN B: STRUKTUR JSON & KAMUS DATA (DATA DICTIONARY)
+--------------------------------------------------------------------------------
+
+1. SKEMA LENGKAP JSON TREE (HIERARKI BASIS DATA):
+
+{
+  "devices": {
+    "node_selatan_01": {
+      "nama_lokasi": "Blok Selatan - Parit Gajah",
+      "status": "AMAN",
+      "baterai": 88,
+      "sinyal_rssi": -94,
+      "pir_status": "Standby (Normal)",
+      "radar_status": "Standby (Normal)",
+      "last_updated": 1726733245,
+      "acknowledged_at": 1726733200,
+      "acknowledged_by": "V3xQ8Zabc12345DEF678"
+    },
+    "node_utara_02": {
+      "nama_lokasi": "Blok Utara - Jalan Traktor",
+      "status": "AMAN",
+      "baterai": 94,
+      "sinyal_rssi": -98,
+      "pir_status": "Standby (Normal)",
+      "radar_status": "Standby (Normal)",
+      "last_updated": 1726733245,
+      "acknowledged_at": 1726733150,
+      "acknowledged_by": "V3xQ8Zabc12345DEF678"
+    }
+  },
+  "users": {
+    "V3xQ8Zabc12345DEF678": {
+      "nama": "Moh Hasan",
+      "email": "mohhasan9998@gmail.com",
+      "no_hp": "081234567890",
+      "created_at": 1726730000
+    }
+  },
+  "history_logs": {
+    "log_1726733500": {
+      "device_id": "node_selatan_01",
+      "lokasi": "Blok Selatan - Parit Gajah",
+      "status": "INTRUSI",
+      "timestamp": 1726733500,
+      "keterangan": "Fusi Sensor Boolean AND Terpicu: PIR (Radiasi Panas Tubuh) dan Radar Microwave RCWL-0516 (Kinetic Doppler) bernilai 1 serentak.",
+      "dikonfirmasi_oleh": null,
+      "waktu_reset": null
+    }
+  }
+}
+
+2. TABEL KAMUS DATA (DATA DICTIONARY):
+
+A. Tabel Simpul: /devices/{nodeId}
++------------------+---------+----------------------------------------------------+
+| Nama Field       | Tipe    | Deskripsi & Nilai Valid                            |
++------------------+---------+----------------------------------------------------+
+| nama_lokasi      | String  | Nama deskriptif titik penempatan sensor di kebun   |
+| status           | String  | Status keamanan perimeter: 'AMAN' atau 'INTRUSI'   |
+| baterai          | Integer | Level persentase daya baterai node (0-100)         |
+| sinyal_rssi      | Integer | Kekuatan sinyal transmisi LoRa (dBm, misal -94)    |
+| pir_status       | String  | Kondisi sensor inframerah pasif (HC-SR501)         |
+| radar_status     | String  | Kondisi sensor radar microwave (RCWL-0516 Doppler) |
+| last_updated     | Integer | UNIX timestamp detik dari gateway (bukan di-mock)  |
+| acknowledged_at  | Integer | UNIX timestamp saat petani mengonfirmasi alarm     |
+| acknowledged_by  | String  | UID petani yang mereset alarm perangkat            |
++------------------+---------+----------------------------------------------------+
+
+B. Tabel Simpul: /users/{UID}
++------------------+---------+----------------------------------------------------+
+| Nama Field       | Tipe    | Deskripsi & Nilai Valid                            |
++------------------+---------+----------------------------------------------------+
+| nama             | String  | Nama lengkap pemilik/pengelola kebun sawit         |
+| email            | String  | Alamat Gmail aktif akun terverifikasi              |
+| no_hp            | String  | Nomor HP/WhatsApp pengelola                        |
+| created_at       | Integer | Stempel waktu UNIX pendaftaran akun                |
++------------------+---------+----------------------------------------------------+
+
+C. Tabel Simpul: /history_logs/{logId}
++-------------------+---------+---------------------------------------------------+
+| Nama Field        | Tipe    | Deskripsi & Nilai Valid                           |
++-------------------+---------+---------------------------------------------------+
+| device_id         | String  | Identitas node perangkat sumber kejadian          |
+| lokasi            | String  | Nama lokasi blok kebun terjadinya intrusi         |
+| status            | String  | Kategori kejadian: 'INTRUSI' atau 'AMAN'          |
+| timestamp         | Integer | Stempel waktu UNIX detik saat alarm dipicu        |
+| keterangan        | String  | Deskripsi teknis pemicuan fusi sensor             |
+| dikonfirmasi_oleh | String  | UID pengguna yang mengonfirmasi/mereset alarm     |
+| waktu_reset       | Integer | Stempel waktu UNIX saat slider reset ditekan      |
++-------------------+---------+---------------------------------------------------+
+
+
+--------------------------------------------------------------------------------
+BAGIAN C: CONTOH DATA KEJADIAN (PAYLOAD SAAT DETEKSI INTRUSI)
+--------------------------------------------------------------------------------
+
+1. Payload Pengiriman Data Sensor dari Gateway ESP32 saat Intrusi
+   (Terkirim dari Gateway ESP32 via Wi-Fi ke Path: /devices/node_selatan_01):
+
+{
+  "nama_lokasi": "Blok Selatan - Parit Gajah",
+  "status": "INTRUSI",
+  "baterai": 86,
+  "sinyal_rssi": -95,
+  "pir_status": "TERDETEKSI (Panas Tubuh)",
+  "radar_status": "TERDETEKSI (Pergerakan Doppler)",
+  "last_updated": 1726733500
+}
+
+2. Payload Pencatatan Log Riwayat Kejadian
+   (Tersimpan pada Path: /history_logs/log_1726733500):
+
+{
+  "device_id": "node_selatan_01",
+  "lokasi": "Blok Selatan - Parit Gajah",
+  "status": "INTRUSI",
+  "timestamp": 1726733500,
+  "keterangan": "Fusi Sensor Boolean AND: Sensor PIR (HC-SR501) dan Radar Microwave (RCWL-0516) aktif serentak.",
+  "dikonfirmasi_oleh": null,
+  "waktu_reset": null
+}
+
+3. Payload Konfirmasi Pemulihan oleh Petani (Reset Slider)
+   (Aplikasi mencatat waktu konfirmasi tanpa menghapus/menimpa last_updated gateway):
+
+Path /devices/node_selatan_01:
+{
+  "status": "AMAN",
+  "acknowledged_at": 1726733620,
+  "acknowledged_by": "V3xQ8Zabc12345DEF678",
+  "pir_status": "Standby (Normal)",
+  "radar_status": "Standby (Normal)"
+}
+
+Path /history_logs/log_1726733500:
+{
+  "dikonfirmasi_oleh": "V3xQ8Zabc12345DEF678",
+  "waktu_reset": 1726733620
+}
+
+
+--------------------------------------------------------------------------------
+BAGIAN D: ALUR NOTIFIKASI & SISTEM ALARM END-TO-END
+--------------------------------------------------------------------------------
+
+Sistem peringatan intrusi SawitGuard IoT beroperasi dengan arsitektur Edge-to-Cloud
+yang diselaraskan dengan spesifikasi penelitian riil:
+
+TAHAP 1: DETEKSI SENSOR DI LAPANGAN & KOMUNIKASI LORA POINT-TO-POINT
+1. Pada tiang perimeter kebun sawit, terpasang modul sensor ganda:
+   - Sensor PIR HC-SR501 (Mendeteksi radiasi termal inframerah tubuh).
+   - Sensor Radar Microwave RCWL-0516 (Mendeteksi pergeseran Doppler kinetik).
+2. Mikrokontroler Node mengeksekusi logika fusi Boolean AND:
+   - Intrusi HANYA dinyatakan valid jika PIR = 1 DAN Radar = 1 secara serentak.
+   - Jika hanya salah satu sensor terpicu (misal dahan tertiup angin atau paparan
+     panas matahari langsung), sinyal diabaikan untuk menekan False Alarm.
+3. Modul transceiver LoRa SX1278 (frekuensi 433 MHz) mengirimkan paket data
+   Point-to-Point langsung menuju Gateway ESP32 di pos pemantauan.
+
+TAHAP 2: PENERIMAAN GATEWAY & UPDATE REALTIME DATABASE
+1. Gateway ESP32 menerima paket biner LoRa.
+2. Gateway mengunggah data telemetri ke Firebase Realtime Database pada simpul
+   /devices/{nodeId} menggunakan koneksi internet Wi-Fi.
+3. Nilai 'status' berubah seketika menjadi "INTRUSI" dengan latensi rata-rata < 1 detik.
+
+TAHAP 3: RESPON SISTEM PADA SMARTPHONE PETANI (SKENARIO OPERASIONAL)
+
+[Skenario 1: Aplikasi Sedang Terbuka (Foreground)]
+- StreamBuilder Flutter mendengarkan stream WebSocket Firebase secara instan.
+- Kartu node di Dashboard berubah warna menjadi merah darurat.
+- Aplikasi secara otomatis membuka layar penuh AlertScreen.
+- Sirine diputar berulang-ulang dan getaran diaktifkan hingga petani menggeser
+  slider konfirmasi.
+
+[Skenario 2: Aplikasi di Latar Belakang / Layar Mati (Background & Locked Screen)]
+- Aplikasi dilindungi oleh Android Native Foreground Service (`SawitGuardService.kt`).
+- Menggunakan `FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK` yang diizinkan berjalan terus-
+  menerus pada Android 14 dan Android 15 (menghindari batas kuota 6 jam pada tipe dataSync).
+- Menggunakan listener persisten WebSocket Firebase (`addValueEventListener`) dengan
+  fitur `keepSynced(true)`, sehingga data didorong secara instan dari cloud tanpa
+  memerlukan polling berulang yang memboroskan kuota dan baterai.
+- Begitu terjadi perubahan data pada simpul /devices:
+  a. Menyalakan layar HP secara otomatis menggunakan `PowerManager.FULL_WAKE_LOCK`.
+  b. Meminta Audio Focus eksklusif pada saluran `USAGE_ALARM`.
+  c. Memutar audio sirine (`R.raw.siren`) dan pola getaran darurat.
+  d. Menampilkan notifikasi darurat prioritas tinggi (`CATEGORY_ALARM`, `PRIORITY_MAX`)
+     dengan Full-Screen Intent sehingga langsung muncul di atas lockscreen.
+  e. Membawa antarmuka aplikasi ke layar terdepan (bring to front).
+
+[Skenario 3: Ponsel Dinyalakan Ulang (Device Reboot)]
+- Sistem memiliki `BootReceiver.kt` yang menangani broadcast `BOOT_COMPLETED`.
+- Layanan `SawitGuardService` otomatis dijalankan kembali begitu sistem Android selesai booting.
+
+[Skenario 4: Keputusan Tanpa FCM (Firebase Cloud Messaging)]
+- Pada paket gratis Firebase Spark, Cloud Functions tidak dapat diaktifkan.
+- Sistem SawitGuard dirancang bekerja secara mandiri tanpa FCM dengan mengandalkan
+  koneksi socket persisten Foreground Service pada perangkat Android.
+- Catatan operasional: Jika aplikasi dihentikan paksa melalui menu pengaturan Android
+  (Force Stop), sistem operasi Linux menghentikan seluruh proses aplikasi termasuk service,
+  sehingga pemantauan akan kembali aktif saat pengguna membuka aplikasi berikutnya.
+
+
+--------------------------------------------------------------------------------
+BAGIAN E: PENANGANAN KEAMANAN & INTEGRITAS DATA
+--------------------------------------------------------------------------------
+
+1. Sensor Kredensial:
+   Kredensial rahasia (Sandi Aplikasi Gmail dan API Key Brevo) telah dicabut dan
+   disensor sepenuhnya dari repositori kode untuk mencegah kebocoran keamanan.
+2. Aturan Akses Database (Firebase Security Rules):
+   - Simpul `/otp_verifications` ditutup total (`.read: false`, `.write: false`)
+     agar kode verifikasi tidak dapat dibaca dari luar.
+   - Simpul `/devices` hanya dapat dibaca oleh pengguna terotentikasi, dan operasi
+     tulis hanya diizinkan untuk pembaruan status pemulihan yang sah.
+3. Integritas Data & Anti-Manipulasi:
+   - Fungsi simulasi data tiruan (`syncAllFourNodes`) telah dinonaktifkan.
+   - Aplikasi tidak lagi memalsukan timestamp telemetri, baterai karangan, atau
+     menginjeksi node fiktif. Node yang tidak aktif akan terindikasi secara jujur
+     sebagai offline jika melampaui batas waktu 24 jam.
+================================================================================

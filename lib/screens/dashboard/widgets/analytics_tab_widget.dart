@@ -1,6 +1,7 @@
 // lib/screens/dashboard/widgets/analytics_tab_widget.dart
 import 'package:flutter/material.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/date_formatter.dart';
 import '../../../data/models/device_model.dart';
 
 class AnalyticsTabWidget extends StatelessWidget {
@@ -15,22 +16,22 @@ class AnalyticsTabWidget extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Header Card
+          // Header Card (Metrik Riil)
           _buildHeroMetricCard(),
 
           const SizedBox(height: 18),
 
-          // 7-Day Trend Chart Card
-          _buildWeeklyTrendCard(),
+          // Status Pemantauan Riil
+          _buildMonitoringStatusCard(),
 
           const SizedBox(height: 18),
 
-          // Node Telemetry Comparison Matrix (Utara, Selatan, Timur, Barat)
+          // Node Telemetry Comparison Matrix
           _buildNodeComparisonMatrix(),
 
           const SizedBox(height: 18),
 
-          // System Specifications & Health
+          // System Specifications & Health (Sesuai Metodologi Penelitian Riil)
           _buildSystemHealthCard(),
         ],
       ),
@@ -38,6 +39,13 @@ class AnalyticsTabWidget extends StatelessWidget {
   }
 
   Widget _buildHeroMetricCard() {
+    final totalNodes = devices.length;
+    final onlineNodes = devices.where((d) => d.isOnline).length;
+    final intrusionNodes = devices.where((d) => d.isIntrusi).length;
+    final avgBattery = totalNodes > 0
+        ? (devices.map((d) => d.baterai).reduce((a, b) => a + b) / totalNodes).round()
+        : 0;
+
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
@@ -47,10 +55,14 @@ class AnalyticsTabWidget extends StatelessWidget {
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.safe.withAlpha(80)),
+        border: Border.all(
+          color: intrusionNodes > 0
+              ? AppColors.danger.withAlpha(120)
+              : AppColors.safe.withAlpha(80),
+        ),
         boxShadow: [
           BoxShadow(
-            color: AppColors.safe.withAlpha(30),
+            color: (intrusionNodes > 0 ? AppColors.danger : AppColors.safe).withAlpha(30),
             blurRadius: 16,
             offset: const Offset(0, 6),
           ),
@@ -62,14 +74,18 @@ class AnalyticsTabWidget extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Expanded(
+              Expanded(
                 child: Row(
                   children: [
-                    Icon(Icons.insights_rounded, color: AppColors.safe, size: 20),
-                    SizedBox(width: 8),
-                    Expanded(
+                    Icon(
+                      intrusionNodes > 0 ? Icons.warning_amber_rounded : Icons.insights_rounded,
+                      color: intrusionNodes > 0 ? AppColors.danger : AppColors.safe,
+                      size: 20,
+                    ),
+                    const SizedBox(width: 8),
+                    const Expanded(
                       child: Text(
-                        'Performa Keamanan',
+                        'Telemetri Riil Perimeter',
                         style: TextStyle(
                           color: AppColors.textPrimary,
                           fontSize: 14.5,
@@ -86,13 +102,13 @@ class AnalyticsTabWidget extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
-                  color: AppColors.safe.withAlpha(35),
+                  color: (intrusionNodes > 0 ? AppColors.danger : AppColors.safe).withAlpha(35),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Text(
-                  'SIAGA 24/7',
+                child: Text(
+                  intrusionNodes > 0 ? 'ALERT AKTIF' : 'SIAGA 24/7',
                   style: TextStyle(
-                    color: AppColors.safe,
+                    color: intrusionNodes > 0 ? AppColors.danger : AppColors.safe,
                     fontSize: 9.5,
                     fontWeight: FontWeight.w800,
                   ),
@@ -104,9 +120,24 @@ class AnalyticsTabWidget extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              _buildMetricStat('Uptime Sensor', '99.8%', Icons.verified_user_rounded, AppColors.safe),
-              _buildMetricStat('Respon Rata-rata', '1.4 mnt', Icons.timer_rounded, AppColors.accentBlue),
-              _buildMetricStat('Cakupan Wilayah', '40 Ha', Icons.landscape_rounded, AppColors.warning),
+              _buildMetricStat(
+                'Node Aktif',
+                '$onlineNodes / $totalNodes',
+                Icons.sensors_rounded,
+                onlineNodes > 0 ? AppColors.safe : AppColors.textSecondary,
+              ),
+              _buildMetricStat(
+                'Status Keamanan',
+                intrusionNodes > 0 ? '$intrusionNodes INTRUSI' : 'AMAN',
+                intrusionNodes > 0 ? Icons.fmd_bad_rounded : Icons.verified_user_rounded,
+                intrusionNodes > 0 ? AppColors.danger : AppColors.safe,
+              ),
+              _buildMetricStat(
+                'Rata-rata Baterai',
+                totalNodes > 0 ? '$avgBattery%' : '-',
+                Icons.battery_charging_full_rounded,
+                avgBattery > 20 ? AppColors.safe : AppColors.warning,
+              ),
             ],
           ),
         ],
@@ -123,7 +154,7 @@ class AnalyticsTabWidget extends StatelessWidget {
           value,
           style: const TextStyle(
             color: AppColors.textPrimary,
-            fontSize: 17,
+            fontSize: 16,
             fontWeight: FontWeight.w800,
           ),
         ),
@@ -139,9 +170,8 @@ class AnalyticsTabWidget extends StatelessWidget {
     );
   }
 
-  Widget _buildWeeklyTrendCard() {
-    final days = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
-    final heights = [0.2, 0.4, 0.1, 0.6, 0.3, 0.8, 0.2]; // Relative intensity
+  Widget _buildMonitoringStatusCard() {
+    final anyIntrusion = devices.any((d) => d.isIntrusi);
 
     return Container(
       padding: const EdgeInsets.all(18),
@@ -153,12 +183,12 @@ class AnalyticsTabWidget extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Expanded(
+              const Expanded(
                 child: Text(
-                  'Tren Intrusi 7 Hari',
+                  'Status Pemantauan Perimeter',
                   style: TextStyle(
                     color: AppColors.textPrimary,
                     fontSize: 14,
@@ -166,54 +196,47 @@ class AnalyticsTabWidget extends StatelessWidget {
                   ),
                 ),
               ),
-              Text(
-                'Terkendali (Aman)',
-                style: TextStyle(
-                  color: AppColors.safe,
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w700,
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: (anyIntrusion ? AppColors.danger : AppColors.safe).withAlpha(30),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  anyIntrusion ? 'Perlu Tindakan' : 'Kondisi Terkendali',
+                  style: TextStyle(
+                    color: anyIntrusion ? AppColors.danger : AppColors.safe,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 20),
-          SizedBox(
-            height: 120,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: List.generate(days.length, (i) {
-                final isToday = i == 6;
-                return Column(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    Container(
-                      width: 28,
-                      height: 80 * heights[i],
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: isToday
-                              ? [AppColors.accentBlue, AppColors.safe]
-                              : [AppColors.safe.withAlpha(60), AppColors.safe.withAlpha(160)],
-                          begin: Alignment.bottomCenter,
-                          end: Alignment.topCenter,
-                        ),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      days[i],
-                      style: TextStyle(
-                        color: isToday ? AppColors.textPrimary : AppColors.textSecondary,
-                        fontSize: 11,
-                        fontWeight: isToday ? FontWeight.w700 : FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                );
-              }),
+          const SizedBox(height: 14),
+          Text(
+            anyIntrusion
+                ? 'Terdeteksi anomali pada salah satu sensor perimeter. Alarm darurat aktif pada perangkat.'
+                : 'Semua node yang terhubung melaporkan kondisi steril tanpa deteksi simultan PIR dan Radar Microwave.',
+            style: const TextStyle(
+              color: AppColors.textSecondary,
+              fontSize: 12,
+              height: 1.4,
             ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              const Icon(Icons.circle, size: 8, color: AppColors.safe),
+              const SizedBox(width: 6),
+              Text(
+                'Terhubung langsung ke Firebase Realtime Database via WebSocket',
+                style: TextStyle(
+                  color: AppColors.textSecondary.withAlpha(200),
+                  fontSize: 10.5,
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -231,102 +254,182 @@ class AnalyticsTabWidget extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Matriks Kesehatan 4 Node Perimeter',
-            style: TextStyle(
-              color: AppColors.textPrimary,
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-            ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                'Matriks Kesehatan Node',
+                style: TextStyle(
+                  color: AppColors.textPrimary,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              Text(
+                '${devices.length} Terdaftar',
+                style: const TextStyle(
+                  color: AppColors.textSecondary,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 14),
-          ...devices.map((device) {
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF0F172A),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: AppColors.borderSubtle.withAlpha(80)),
+          if (devices.isEmpty)
+            Container(
+              padding: const EdgeInsets.all(16),
+              alignment: Alignment.center,
+              child: const Text(
+                'Belum ada node perimeter yang terdaftar di Firebase Realtime Database.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: AppColors.textSecondary,
+                  fontSize: 12,
                 ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 32,
-                      height: 32,
-                      decoration: BoxDecoration(
-                        color: (device.isIntrusi ? AppColors.danger : AppColors.safe).withAlpha(30),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Center(
-                        child: Text(
-                          device.directionCode,
-                          style: TextStyle(
-                            color: device.isIntrusi ? AppColors.danger : AppColors.safe,
-                            fontWeight: FontWeight.w800,
-                            fontSize: 13,
-                          ),
-                        ),
-                      ),
+              ),
+            )
+          else
+            ...devices.map((device) {
+              final isOnline = device.isOnline;
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF0F172A),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: device.isIntrusi
+                          ? AppColors.danger.withAlpha(120)
+                          : AppColors.borderSubtle.withAlpha(80),
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                  ),
+                  child: Column(
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            width: 32,
+                            height: 32,
+                            decoration: BoxDecoration(
+                              color: (device.isIntrusi ? AppColors.danger : AppColors.safe).withAlpha(30),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Center(
+                              child: Text(
+                                device.directionCode,
+                                style: TextStyle(
+                                  color: device.isIntrusi ? AppColors.danger : AppColors.safe,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  device.namaLokasi,
+                                  style: const TextStyle(
+                                    color: AppColors.textPrimary,
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                                Row(
+                                  children: [
+                                    Text(
+                                      '${device.id} • ${device.directionName}',
+                                      style: const TextStyle(
+                                        color: AppColors.textSecondary,
+                                        fontSize: 11,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                                      decoration: BoxDecoration(
+                                        color: (isOnline ? AppColors.safe : AppColors.warning).withAlpha(30),
+                                        borderRadius: BorderRadius.circular(4),
+                                      ),
+                                      child: Text(
+                                        isOnline ? 'ONLINE' : 'OFFLINE',
+                                        style: TextStyle(
+                                          color: isOnline ? AppColors.safe : AppColors.warning,
+                                          fontSize: 9,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.battery_std_rounded,
+                                size: 16,
+                                color: device.baterai > 50
+                                    ? AppColors.safe
+                                    : (device.baterai > 20 ? AppColors.warning : AppColors.danger),
+                              ),
+                              const SizedBox(width: 2),
+                              Text(
+                                '${device.baterai}%',
+                                style: const TextStyle(
+                                  color: AppColors.textPrimary,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 12,
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              const Icon(Icons.wifi_rounded, size: 16, color: AppColors.accentBlue),
+                              const SizedBox(width: 2),
+                              Text(
+                                device.sinyalRssi != null ? '${device.sinyalRssi} dBm' : '-',
+                                style: const TextStyle(
+                                  color: AppColors.textSecondary,
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 11,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text(
-                            device.namaLokasi,
+                            'PIR: ${device.pirStatus ?? 'Standby'} | Radar: ${device.radarStatus ?? 'Standby'}',
                             style: const TextStyle(
-                              color: AppColors.textPrimary,
-                              fontWeight: FontWeight.w600,
-                              fontSize: 13,
+                              color: AppColors.textSecondary,
+                              fontSize: 10.5,
                             ),
                           ),
                           Text(
-                            '${device.id} • ${device.directionName}',
+                            device.lastUpdated > 0
+                                ? DateFormatter.toRelative(device.lastUpdated)
+                                : 'Belum pernah update',
                             style: const TextStyle(
                               color: AppColors.textSecondary,
-                              fontSize: 11,
+                              fontSize: 10,
                             ),
                           ),
                         ],
                       ),
-                    ),
-                    Row(
-                      children: [
-                        Icon(Icons.battery_std_rounded,
-                            size: 16,
-                            color: device.baterai > 50
-                                ? AppColors.safe
-                                : (device.baterai > 20 ? AppColors.warning : AppColors.danger)),
-                        const SizedBox(width: 2),
-                        Text(
-                          '${device.baterai}%',
-                          style: const TextStyle(
-                            color: AppColors.textPrimary,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 12,
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        const Icon(Icons.wifi_rounded, size: 16, color: AppColors.accentBlue),
-                        const SizedBox(width: 2),
-                        Text(
-                          '${device.sinyalRssi ?? -95} dBm',
-                          style: const TextStyle(
-                            color: AppColors.textSecondary,
-                            fontWeight: FontWeight.w600,
-                            fontSize: 11,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-            );
-          }),
+              );
+            }),
         ],
       ),
     );
@@ -344,7 +447,7 @@ class AnalyticsTabWidget extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            'Infrastruktur IoT & Komunikasi',
+            'Infrastruktur IoT & Spesifikasi Penelitian',
             style: TextStyle(
               color: AppColors.textPrimary,
               fontSize: 14,
@@ -352,11 +455,12 @@ class AnalyticsTabWidget extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 14),
-          _buildSpecRow('Protokol Komunikasi', 'LoRaWAN 915 MHz + ESP-NOW'),
-          _buildSpecRow('Sensor Utama', 'PIR HC-SR501 & Dual Laser Barrier'),
-          _buildSpecRow('Frekuensi Ping', 'Realtime Polling (1.0 Detik)'),
-          _buildSpecRow('Cloud Gateway', 'Firebase Realtime Database Asia SE1'),
-          _buildSpecRow('Background Daemon', 'Android Foreground Service 24/7 (START_STICKY)'),
+          _buildSpecRow('Topologi Jaringan', 'Point-to-Point LoRa (SX1278 433 MHz)'),
+          _buildSpecRow('Sensor Deteksi', 'Fusi Sensor Boolean AND: PIR (HC-SR501) & Radar Microwave (RCWL-0516)'),
+          _buildSpecRow('Edge Gateway', 'ESP32 Gateway (LoRa RX -> Wi-Fi Firebase Client)'),
+          _buildSpecRow('Database Cloud', 'Firebase Realtime Database (WebSocket Push)'),
+          _buildSpecRow('Background Daemon', 'Android Foreground Service (mediaPlayback) 24/7'),
+          _buildSpecRow('Push Notification', 'Koneksi Persisten Mandiri (Bebas FCM / Spark Tier)'),
         ],
       ),
     );
@@ -366,9 +470,11 @@ class AnalyticsTabWidget extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 5),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(title, style: const TextStyle(color: AppColors.textSecondary, fontSize: 12)),
+          const SizedBox(width: 8),
           Flexible(
             child: Text(
               val,

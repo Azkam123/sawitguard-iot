@@ -84,16 +84,24 @@ class DeviceModel {
     return 'Lemah';
   }
 
+  String? get radarStatus => laserStatus;
+
+  bool get isOnline {
+    if (lastUpdated <= 0) return false;
+    final nowTs = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    return (nowTs - lastUpdated) < 86400; // aktif dalam 24 jam terakhir
+  }
+
   factory DeviceModel.fromMap(String id, Map<dynamic, dynamic> map) {
     return DeviceModel(
       id: id,
-      namaLokasi: map['nama_lokasi'] as String? ?? 'Node Tidak Dikenal',
+      namaLokasi: map['nama_lokasi'] as String? ?? 'Node $id',
       status: (map['status'] as String? ?? AppConstants.statusAman).trim().toUpperCase(),
-      baterai: (map['baterai'] as num?)?.toInt() ?? 85,
-      sinyalRssi: (map['sinyal_rssi'] as num?)?.toInt() ?? -95,
-      lastUpdated: (map['last_updated'] as num?)?.toInt() ?? (DateTime.now().millisecondsSinceEpoch ~/ 1000),
+      baterai: (map['baterai'] as num?)?.toInt() ?? 0,
+      sinyalRssi: (map['sinyal_rssi'] as num?)?.toInt(),
+      lastUpdated: (map['last_updated'] as num?)?.toInt() ?? 0,
       pirStatus: map['pir_status'] as String?,
-      laserStatus: map['laser_status'] as String?,
+      laserStatus: (map['radar_status'] ?? map['laser_status']) as String?,
     );
   }
 
@@ -101,10 +109,10 @@ class DeviceModel {
         'nama_lokasi': namaLokasi,
         'status': status,
         'baterai': baterai,
-        'sinyal_rssi': sinyalRssi,
+        if (sinyalRssi != null) 'sinyal_rssi': sinyalRssi,
         'last_updated': lastUpdated,
         if (pirStatus != null) 'pir_status': pirStatus,
-        if (laserStatus != null) 'laser_status': laserStatus,
+        if (laserStatus != null) 'radar_status': laserStatus,
       };
 
   DeviceModel copyWith({

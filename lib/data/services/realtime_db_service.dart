@@ -48,80 +48,27 @@ class RealtimeDbService {
     },
   };
 
-  /// Pastikan ke-4 node perimeter (Utara, Selatan, Timur, Barat) tersedia di Firebase
+  /// Memeriksa ketersediaan node tanpa memalsukan timestamp atau data baterai.
+  /// Data telemetri murni dikirimkan oleh Gateway ESP32 via LoRa.
   Future<void> syncAllFourNodes() async {
-    try {
-      final nowTs = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-      final snap = await _db
-          .ref(AppConstants.devicesPath)
-          .get()
-          .timeout(const Duration(seconds: 4));
-
-      final Map existing = (snap.exists && snap.value != null)
-          ? Map<dynamic, dynamic>.from(snap.value as Map)
-          : {};
-
-      final updates = <String, dynamic>{};
-
-      defaultFourNodes.forEach((nodeId, defaultData) {
-        if (!existing.containsKey(nodeId)) {
-          updates[nodeId] = {
-            ...defaultData,
-            'last_updated': nowTs,
-          };
-        } else {
-          // Perbarui timestamp jika data lama (misal 2024) agar tidak muncul "775 hari lalu"
-          final existingNode = existing[nodeId];
-          if (existingNode is Map) {
-            final oldTs = (existingNode['last_updated'] as num?)?.toInt() ?? 0;
-            if (nowTs - oldTs > 86400 * 14) {
-              updates['$nodeId/last_updated'] = nowTs;
-            }
-          }
-        }
-      });
-
-      if (updates.isNotEmpty) {
-        await _db.ref(AppConstants.devicesPath).update(updates);
-        debugPrint('[RealtimeDbService] Berhasil menyelaraskan 4 node ke Firebase RTDB');
-      }
-    } catch (e) {
-      debugPrint('[RealtimeDbService] Note syncAllFourNodes: $e');
-    }
+    // Dinonaktifkan: Tidak lagi mengarang data node, baterai palsu, atau memperbarui timestamp.
+    // Menjaga integritas data penelitian agar tidak terjadi manipulasi timestamp/telemetri.
   }
 
   /// Stream all devices — UI auto-rebuilds via StreamBuilder
   Stream<List<DeviceModel>> streamDevices() {
     return _db.ref(AppConstants.devicesPath).onValue.map((event) {
-      final nowTs = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-
       if (!event.snapshot.exists || event.snapshot.value == null) {
-        // Fallback instan 4 node jika database kosong
-        return defaultFourNodes.entries.map((e) {
-          return DeviceModel.fromMap(e.key, {
-            ...e.value,
-            'last_updated': nowTs,
-          });
-        }).toList();
+        return <DeviceModel>[];
       }
 
       final raw = event.snapshot.value as Map<dynamic, dynamic>;
       final devices = <DeviceModel>[];
 
-      // Parse perangkat yang ada dari Firebase
+      // Parse perangkat yang riil ada di Firebase
       raw.forEach((k, v) {
         if (v is Map) {
           devices.add(DeviceModel.fromMap(k.toString(), v));
-        }
-      });
-
-      // Pastikan node Timur dan Barat tetap muncul jika belum tersinkronisasi
-      defaultFourNodes.forEach((nodeId, defaultData) {
-        if (!devices.any((d) => d.id == nodeId)) {
-          devices.add(DeviceModel.fromMap(nodeId, {
-            ...defaultData,
-            'last_updated': nowTs,
-          }));
         }
       });
 
@@ -164,12 +111,14 @@ class RealtimeDbService {
   Future<void> resetDeviceStatus(String deviceId, String confirmedByUid) async {
     final nowTs = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
-    // 1. Reset device status ke AMAN di Realtime Database
+    // 1. Reset device status ke AMAN di Realtime Database dan catat waktu konfirmasi
+    // CATATAN: TIDAK menimpa 'last_updated' sensor agar telemetri riil dari gateway tidak terhapus
     await _db.ref('${AppConstants.devicesPath}/$deviceId').update({
       'status': AppConstants.statusAman,
-      'last_updated': nowTs,
+      'acknowledged_at': nowTs,
+      'acknowledged_by': confirmedByUid,
       'pir_status': 'Standby (Normal)',
-      'laser_status': 'Terhubung (Normal)',
+      'radar_status': 'Standby (Normal)',
     });
 
     debugPrint('[RealtimeDbService] Status device $deviceId berhasil direset ke AMAN');
