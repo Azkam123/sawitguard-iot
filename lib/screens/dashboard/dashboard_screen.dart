@@ -46,17 +46,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
         isIntrusionAlert: hasIntrusion,
         child: StreamBuilder<List<DeviceModel>>(
           stream: deviceProvider.streamDevices(),
+          initialData: deviceProvider.devices,
           builder: (context, snapshot) {
-            if (snapshot.hasError) {
+            final devices = (snapshot.hasData && snapshot.data != null && snapshot.data!.isNotEmpty)
+                ? snapshot.data!
+                : deviceProvider.devices;
+
+            if (snapshot.hasError && devices.isEmpty) {
               return _buildErrorState(snapshot.error.toString());
             }
-            if (!snapshot.hasData) {
-              return const Center(
-                child: CircularProgressIndicator(color: AppColors.safe),
-              );
-            }
-
-            final devices = snapshot.data!;
 
             // Auto-navigate to alert screen on intrusion
             WidgetsBinding.instance.addPostFrameCallback((_) {

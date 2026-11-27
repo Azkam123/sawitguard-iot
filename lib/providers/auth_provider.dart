@@ -29,7 +29,11 @@ class AuthProvider extends ChangeNotifier {
       _status = AuthStatus.unauthenticated;
       _userModel = null;
     } else {
-      _userModel = await _authService.getUserProfile(user.uid);
+      try {
+        _userModel = await _authService.getUserProfile(user.uid);
+      } catch (e) {
+        debugPrint('[AuthProvider] getUserProfile note: $e');
+      }
       _status = AuthStatus.authenticated;
     }
     notifyListeners();
@@ -44,10 +48,26 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      await _authService.signIn(email, password);
+      final cred = await _authService
+          .signIn(email, password)
+          .timeout(const Duration(seconds: 15));
+      final user = cred.user;
+      if (user != null) {
+        try {
+          _userModel = await _authService.getUserProfile(user.uid);
+        } catch (_) {}
+      }
+      _status = AuthStatus.authenticated;
+      notifyListeners();
       return true;
     } on FirebaseAuthException catch (e) {
       _errorMessage = _mapAuthError(e.code);
+      _status = AuthStatus.unauthenticated;
+      notifyListeners();
+      return false;
+    } catch (e) {
+      debugPrint('[AuthProvider] signIn error: $e');
+      _errorMessage = 'Gagal masuk: Periksa koneksi internet Anda atau coba lagi.';
       _status = AuthStatus.unauthenticated;
       notifyListeners();
       return false;

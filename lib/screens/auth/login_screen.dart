@@ -20,6 +20,16 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _obscurePass = true;
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (context.read<AuthProvider>().isLoggedIn) {
+        Navigator.pushReplacementNamed(context, '/dashboard');
+      }
+    });
+  }
+
+  @override
   void dispose() {
     _emailCtrl.dispose();
     _passCtrl.dispose();
@@ -30,7 +40,7 @@ class _LoginScreenState extends State<LoginScreen> {
     if (!_formKey.currentState!.validate()) return;
     final auth = context.read<AuthProvider>();
     final ok = await auth.signIn(_emailCtrl.text, _passCtrl.text);
-    if (ok && mounted) {
+    if ((ok || auth.isLoggedIn) && mounted) {
       Navigator.pushReplacementNamed(context, '/dashboard');
     }
   }

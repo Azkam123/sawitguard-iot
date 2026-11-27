@@ -6,7 +6,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/config/supabase_config.dart';
 import 'core/theme/app_theme.dart';
-import 'data/services/fcm_service.dart';
 import 'providers/auth_provider.dart';
 import 'providers/device_provider.dart';
 import 'screens/auth/login_screen.dart';
@@ -82,13 +81,10 @@ class SawitGuardApp extends StatefulWidget {
 }
 
 class _SawitGuardAppState extends State<SawitGuardApp> {
-  final FcmService _fcmService = FcmService();
-
   @override
   void initState() {
     super.initState();
     _startNativeMonitoring();
-    _initFcm();
   }
 
   Future<void> _startNativeMonitoring() async {
@@ -96,35 +92,6 @@ class _SawitGuardAppState extends State<SawitGuardApp> {
       const MethodChannel('id.sawitguard/alarm').invokeMethod('startService');
     } catch (e) {
       debugPrint('Error starting native monitoring: $e');
-    }
-  }
-
-  Future<void> _initFcm() async {
-    try {
-      await _fcmService.initialize(
-        onForegroundMessage: (msg) async {
-          await _fcmService.showForegroundBanner(msg);
-        },
-        onMessageOpenedApp: (msg) {
-          if (msg != null) {
-            // Navigate to dashboard to see the alert
-            // Navigation handled by rootNavigatorKey if needed
-          }
-        },
-      );
-
-      // Get and save FCM token
-      final token = await _fcmService.getToken();
-      if (token != null) {
-        // Saved via AuthProvider.saveFcmToken after login
-      }
-
-      // Listen for token refresh
-      _fcmService.onTokenRefresh.listen((newToken) {
-        // Will be saved next time user logs in or on explicit save
-      });
-    } catch (e) {
-      debugPrint('FCM init error: $e');
     }
   }
 

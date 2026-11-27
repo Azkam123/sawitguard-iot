@@ -1,6 +1,7 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
+import 'package:flutter/foundation.dart';
 import '../../core/constants/app_constants.dart';
 import '../models/user_model.dart';
 
@@ -73,10 +74,16 @@ class FirebaseAuthService {
 
   /// Fetch or create user profile in Realtime Database
   Future<UserModel?> getUserProfile(String uid) async {
-    final snap =
-        await _db.ref('${AppConstants.usersPath}/$uid').get();
-    if (snap.exists && snap.value != null) {
-      return UserModel.fromMap(uid, snap.value as Map<dynamic, dynamic>);
+    try {
+      final snap = await _db
+          .ref('${AppConstants.usersPath}/$uid')
+          .get()
+          .timeout(const Duration(seconds: 4));
+      if (snap.exists && snap.value != null) {
+        return UserModel.fromMap(uid, snap.value as Map<dynamic, dynamic>);
+      }
+    } catch (e) {
+      debugPrint('[FirebaseAuthService] getUserProfile note: $e');
     }
     return null;
   }

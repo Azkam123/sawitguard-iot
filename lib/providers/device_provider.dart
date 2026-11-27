@@ -1,6 +1,8 @@
 // lib/providers/device_provider.dart
 import 'dart:async';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import '../../core/constants/app_constants.dart';
 import '../data/models/device_model.dart';
 import '../data/models/log_model.dart';
 import '../data/services/realtime_db_service.dart';
@@ -11,15 +13,38 @@ class DeviceProvider extends ChangeNotifier {
   final AudioAlertService _audioService = AudioAlertService();
   StreamSubscription<List<DeviceModel>>? _deviceSubscription;
 
-  List<DeviceModel> _devices = [];
+  List<DeviceModel> _devices = [
+    DeviceModel(
+      id: 'node_selatan_01',
+      namaLokasi: 'Blok Selatan - Parit Gajah',
+      status: AppConstants.statusAman,
+      baterai: 0,
+      lastUpdated: 0,
+      pirStatus: 'Standby (Normal)',
+      laserStatus: 'Standby (Normal)',
+    ),
+    DeviceModel(
+      id: 'node_utara_02',
+      namaLokasi: 'Blok Utara - Jalan Traktor',
+      status: AppConstants.statusAman,
+      baterai: 0,
+      lastUpdated: 0,
+      pirStatus: 'Standby (Normal)',
+      laserStatus: 'Standby (Normal)',
+    ),
+  ];
   List<HistoryLogModel> _historyLogs = [];
   bool _isAlarmActive = false;
   DeviceModel? _activeAlertDevice;
   bool _isLoadingHistory = false;
 
   DeviceProvider() {
+    FirebaseAuth.instance.authStateChanges().listen((user) {
+      if (user != null) {
+        _startDeviceListener();
+      }
+    });
     _startDeviceListener();
-    syncAllFourNodes();
   }
 
   Future<void> syncAllFourNodes() async {

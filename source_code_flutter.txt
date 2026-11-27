@@ -1619,6 +1619,7 @@ class FcmService {
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
+import 'package:flutter/foundation.dart';
 import '../../core/constants/app_constants.dart';
 import '../models/user_model.dart';
 
@@ -1691,10 +1692,16 @@ class FirebaseAuthService {
 
   /// Fetch or create user profile in Realtime Database
   Future<UserModel?> getUserProfile(String uid) async {
-    final snap =
-        await _db.ref('${AppConstants.usersPath}/$uid').get();
-    if (snap.exists && snap.value != null) {
-      return UserModel.fromMap(uid, snap.value as Map<dynamic, dynamic>);
+    try {
+      final snap = await _db
+          .ref('${AppConstants.usersPath}/$uid')
+          .get()
+          .timeout(const Duration(seconds: 4));
+      if (snap.exists && snap.value != null) {
+        return UserModel.fromMap(uid, snap.value as Map<dynamic, dynamic>);
+      }
+    } catch (e) {
+      debugPrint('[FirebaseAuthService] getUserProfile note: $e');
     }
     return null;
   }
@@ -2069,7 +2076,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/config/supabase_config.dart';
 import 'core/theme/app_theme.dart';
-import 'data/services/fcm_service.dart';
 import 'providers/auth_provider.dart';
 import 'providers/device_provider.dart';
 import 'screens/auth/login_screen.dart';
@@ -2145,13 +2151,10 @@ class SawitGuardApp extends StatefulWidget {
 }
 
 class _SawitGuardAppState extends State<SawitGuardApp> {
-  final FcmService _fcmService = FcmService();
-
   @override
   void initState() {
     super.initState();
     _startNativeMonitoring();
-    _initFcm();
   }
 
   Future<void> _startNativeMonitoring() async {
@@ -2159,35 +2162,6 @@ class _SawitGuardAppState extends State<SawitGuardApp> {
       const MethodChannel('id.sawitguard/alarm').invokeMethod('startService');
     } catch (e) {
       debugPrint('Error starting native monitoring: $e');
-    }
-  }
-
-  Future<void> _initFcm() async {
-    try {
-      await _fcmService.initialize(
-        onForegroundMessage: (msg) async {
-          await _fcmService.showForegroundBanner(msg);
-        },
-        onMessageOpenedApp: (msg) {
-          if (msg != null) {
-            // Navigate to dashboard to see the alert
-            // Navigation handled by rootNavigatorKey if needed
-          }
-        },
-      );
-
-      // Get and save FCM token
-      final token = await _fcmService.getToken();
-      if (token != null) {
-        // Saved via AuthProvider.saveFcmToken after login
-      }
-
-      // Listen for token refresh
-      _fcmService.onTokenRefresh.listen((newToken) {
-        // Will be saved next time user logs in or on explicit save
-      });
-    } catch (e) {
-      debugPrint('FCM init error: $e');
     }
   }
 
@@ -2262,7 +2236,11 @@ class AuthProvider extends ChangeNotifier {
       _status = AuthStatus.unauthenticated;
       _userModel = null;
     } else {
-      _userModel = await _authService.getUserProfile(user.uid);
+      try {
+        _userModel = await _authService.getUserProfile(user.uid);
+      } catch (e) {
+        debugPrint('[AuthProvider] getUserProfile note: $e');
+      }
       _status = AuthStatus.authenticated;
     }
     notifyListeners();
@@ -2277,10 +2255,26 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      await _authService.signIn(email, password);
+      final cred = await _authService
+          .signIn(email, password)
+          .timeout(const Duration(seconds: 15));
+      final user = cred.user;
+      if (user != null) {
+        try {
+          _userModel = await _authService.getUserProfile(user.uid);
+        } catch (_) {}
+      }
+      _status = AuthStatus.authenticated;
+      notifyListeners();
       return true;
     } on FirebaseAuthException catch (e) {
       _errorMessage = _mapAuthError(e.code);
+      _status = AuthStatus.unauthenticated;
+      notifyListeners();
+      return false;
+    } catch (e) {
+      debugPrint('[AuthProvider] signIn error: $e');
+      _errorMessage = 'Gagal masuk: Periksa koneksi internet Anda atau coba lagi.';
       _status = AuthStatus.unauthenticated;
       notifyListeners();
       return false;
@@ -2441,7 +2435,9 @@ class AuthProvider extends ChangeNotifier {
 
 // lib/providers/device_provider.dart
 import 'dart:async';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import '../../core/constants/app_constants.dart';
 import '../data/models/device_model.dart';
 import '../data/models/log_model.dart';
 import '../data/services/realtime_db_service.dart';
@@ -2452,15 +2448,38 @@ class DeviceProvider extends ChangeNotifier {
   final AudioAlertService _audioService = AudioAlertService();
   StreamSubscription<List<DeviceModel>>? _deviceSubscription;
 
-  List<DeviceModel> _devices = [];
+  List<DeviceModel> _devices = [
+    DeviceModel(
+      id: 'node_selatan_01',
+      namaLokasi: 'Blok Selatan - Parit Gajah',
+      status: AppConstants.statusAman,
+      baterai: 0,
+      lastUpdated: 0,
+      pirStatus: 'Standby (Normal)',
+      laserStatus: 'Standby (Normal)',
+    ),
+    DeviceModel(
+      id: 'node_utara_02',
+      namaLokasi: 'Blok Utara - Jalan Traktor',
+      status: AppConstants.statusAman,
+      baterai: 0,
+      lastUpdated: 0,
+      pirStatus: 'Standby (Normal)',
+      laserStatus: 'Standby (Normal)',
+    ),
+  ];
   List<HistoryLogModel> _historyLogs = [];
   bool _isAlarmActive = false;
   DeviceModel? _activeAlertDevice;
   bool _isLoadingHistory = false;
 
   DeviceProvider() {
+    FirebaseAuth.instance.authStateChanges().listen((user) {
+      if (user != null) {
+        _startDeviceListener();
+      }
+    });
     _startDeviceListener();
-    syncAllFourNodes();
   }
 
   Future<void> syncAllFourNodes() async {
@@ -3682,6 +3701,16 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _obscurePass = true;
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (context.read<AuthProvider>().isLoggedIn) {
+        Navigator.pushReplacementNamed(context, '/dashboard');
+      }
+    });
+  }
+
+  @override
   void dispose() {
     _emailCtrl.dispose();
     _passCtrl.dispose();
@@ -3692,7 +3721,7 @@ class _LoginScreenState extends State<LoginScreen> {
     if (!_formKey.currentState!.validate()) return;
     final auth = context.read<AuthProvider>();
     final ok = await auth.signIn(_emailCtrl.text, _passCtrl.text);
-    if (ok && mounted) {
+    if ((ok || auth.isLoggedIn) && mounted) {
       Navigator.pushReplacementNamed(context, '/dashboard');
     }
   }
@@ -5267,17 +5296,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
         isIntrusionAlert: hasIntrusion,
         child: StreamBuilder<List<DeviceModel>>(
           stream: deviceProvider.streamDevices(),
+          initialData: deviceProvider.devices,
           builder: (context, snapshot) {
-            if (snapshot.hasError) {
+            final devices = (snapshot.hasData && snapshot.data != null && snapshot.data!.isNotEmpty)
+                ? snapshot.data!
+                : deviceProvider.devices;
+
+            if (snapshot.hasError && devices.isEmpty) {
               return _buildErrorState(snapshot.error.toString());
             }
-            if (!snapshot.hasData) {
-              return const Center(
-                child: CircularProgressIndicator(color: AppColors.safe),
-              );
-            }
-
-            final devices = snapshot.data!;
 
             // Auto-navigate to alert screen on intrusion
             WidgetsBinding.instance.addPostFrameCallback((_) {
