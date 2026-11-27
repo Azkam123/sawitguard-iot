@@ -9,6 +9,16 @@ class AnalyticsTabWidget extends StatelessWidget {
 
   const AnalyticsTabWidget({super.key, required this.devices});
 
+  String _cleanStatus(String? raw) {
+    if (raw == null || raw.isEmpty) return 'Normal';
+    final clean = raw
+        .replaceAll('(Normal)', '')
+        .replaceAll('(Panas Tubuh)', '')
+        .replaceAll('(Pergerakan Doppler)', '')
+        .trim();
+    return clean.isNotEmpty ? clean : 'Normal';
+  }
+
   @override
   Widget build(BuildContext context) {
     return SingleChildScrollView(
@@ -118,25 +128,30 @@ class AnalyticsTabWidget extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              _buildMetricStat(
-                'Node Aktif',
-                '$onlineNodes / $totalNodes',
-                Icons.sensors_rounded,
-                onlineNodes > 0 ? AppColors.safe : AppColors.textSecondary,
+              Expanded(
+                child: _buildMetricStat(
+                  'Node Aktif',
+                  '$onlineNodes / $totalNodes',
+                  Icons.sensors_rounded,
+                  onlineNodes > 0 ? AppColors.safe : AppColors.textSecondary,
+                ),
               ),
-              _buildMetricStat(
-                'Status Keamanan',
-                intrusionNodes > 0 ? '$intrusionNodes INTRUSI' : 'AMAN',
-                intrusionNodes > 0 ? Icons.fmd_bad_rounded : Icons.verified_user_rounded,
-                intrusionNodes > 0 ? AppColors.danger : AppColors.safe,
+              Expanded(
+                child: _buildMetricStat(
+                  'Keamanan',
+                  intrusionNodes > 0 ? '$intrusionNodes BAHAYA' : 'AMAN',
+                  intrusionNodes > 0 ? Icons.fmd_bad_rounded : Icons.verified_user_rounded,
+                  intrusionNodes > 0 ? AppColors.danger : AppColors.safe,
+                ),
               ),
-              _buildMetricStat(
-                'Rata-rata Baterai',
-                totalNodes > 0 ? '$avgBattery%' : '-',
-                Icons.battery_charging_full_rounded,
-                avgBattery > 20 ? AppColors.safe : AppColors.warning,
+              Expanded(
+                child: _buildMetricStat(
+                  'Rata Baterai',
+                  totalNodes > 0 ? '$avgBattery%' : '-',
+                  Icons.battery_charging_full_rounded,
+                  avgBattery > 20 ? AppColors.safe : AppColors.warning,
+                ),
               ),
             ],
           ),
@@ -152,19 +167,25 @@ class AnalyticsTabWidget extends StatelessWidget {
         const SizedBox(height: 6),
         Text(
           value,
+          textAlign: TextAlign.center,
           style: const TextStyle(
             color: AppColors.textPrimary,
-            fontSize: 16,
+            fontSize: 15,
             fontWeight: FontWeight.w800,
           ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
         ),
         Text(
           label,
+          textAlign: TextAlign.center,
           style: const TextStyle(
             color: AppColors.textSecondary,
-            fontSize: 11,
+            fontSize: 10.5,
             fontWeight: FontWeight.w500,
           ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
         ),
       ],
     );
@@ -196,6 +217,7 @@ class AnalyticsTabWidget extends StatelessWidget {
                   ),
                 ),
               ),
+              const SizedBox(width: 8),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
@@ -213,7 +235,7 @@ class AnalyticsTabWidget extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           Text(
             anyIntrusion
                 ? 'Terdeteksi anomali pada salah satu sensor perimeter. Alarm darurat aktif pada perangkat.'
@@ -226,14 +248,20 @@ class AnalyticsTabWidget extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(Icons.circle, size: 8, color: AppColors.safe),
-              const SizedBox(width: 6),
-              Text(
-                'Terhubung langsung ke Firebase Realtime Database via WebSocket',
-                style: TextStyle(
-                  color: AppColors.textSecondary.withAlpha(200),
-                  fontSize: 10.5,
+              const Padding(
+                padding: EdgeInsets.only(top: 4),
+                child: Icon(Icons.circle, size: 7, color: AppColors.safe),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Terhubung langsung ke Firebase Realtime Database via WebSocket',
+                  style: TextStyle(
+                    color: AppColors.textSecondary.withAlpha(200),
+                    fontSize: 10.5,
+                  ),
                 ),
               ),
             ],
@@ -306,7 +334,9 @@ class AnalyticsTabWidget extends StatelessWidget {
                     ),
                   ),
                   child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      // Baris 1: Arah, Nama Lokasi, Baterai, RSSI
                       Row(
                         children: [
                           Container(
@@ -327,7 +357,7 @@ class AnalyticsTabWidget extends StatelessWidget {
                               ),
                             ),
                           ),
-                          const SizedBox(width: 12),
+                          const SizedBox(width: 10),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -337,19 +367,26 @@ class AnalyticsTabWidget extends StatelessWidget {
                                   style: const TextStyle(
                                     color: AppColors.textPrimary,
                                     fontWeight: FontWeight.w600,
-                                    fontSize: 13,
+                                    fontSize: 12.5,
                                   ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
+                                const SizedBox(height: 2),
                                 Row(
                                   children: [
-                                    Text(
-                                      '${device.id} • ${device.directionName}',
-                                      style: const TextStyle(
-                                        color: AppColors.textSecondary,
-                                        fontSize: 11,
+                                    Flexible(
+                                      child: Text(
+                                        '${device.id} • ${device.directionName}',
+                                        style: const TextStyle(
+                                          color: AppColors.textSecondary,
+                                          fontSize: 10.5,
+                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
                                       ),
                                     ),
-                                    const SizedBox(width: 8),
+                                    const SizedBox(width: 6),
                                     Container(
                                       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                                       decoration: BoxDecoration(
@@ -360,7 +397,7 @@ class AnalyticsTabWidget extends StatelessWidget {
                                         isOnline ? 'ONLINE' : 'OFFLINE',
                                         style: TextStyle(
                                           color: isOnline ? AppColors.safe : AppColors.warning,
-                                          fontSize: 9,
+                                          fontSize: 8.5,
                                           fontWeight: FontWeight.w700,
                                         ),
                                       ),
@@ -370,11 +407,14 @@ class AnalyticsTabWidget extends StatelessWidget {
                               ],
                             ),
                           ),
+                          const SizedBox(width: 8),
+                          // Telemetri: Baterai & RSSI
                           Row(
+                            mainAxisSize: MainAxisSize.min,
                             children: [
                               Icon(
                                 Icons.battery_std_rounded,
-                                size: 16,
+                                size: 15,
                                 color: device.baterai > 50
                                     ? AppColors.safe
                                     : (device.baterai > 20 ? AppColors.warning : AppColors.danger),
@@ -385,18 +425,18 @@ class AnalyticsTabWidget extends StatelessWidget {
                                 style: const TextStyle(
                                   color: AppColors.textPrimary,
                                   fontWeight: FontWeight.w700,
-                                  fontSize: 12,
+                                  fontSize: 11.5,
                                 ),
                               ),
-                              const SizedBox(width: 10),
-                              const Icon(Icons.wifi_rounded, size: 16, color: AppColors.accentBlue),
+                              const SizedBox(width: 8),
+                              const Icon(Icons.wifi_rounded, size: 14, color: AppColors.accentBlue),
                               const SizedBox(width: 2),
                               Text(
                                 device.sinyalRssi != null ? '${device.sinyalRssi} dBm' : '-',
                                 style: const TextStyle(
                                   color: AppColors.textSecondary,
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: 11,
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w500,
                                 ),
                               ),
                             ],
@@ -404,20 +444,27 @@ class AnalyticsTabWidget extends StatelessWidget {
                         ],
                       ),
                       const SizedBox(height: 8),
+                      const Divider(height: 1, color: Color(0xFF1E293B)),
+                      const SizedBox(height: 8),
+                      // Baris 2: Detail Sensor & Waktu Ping
                       Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(
-                            'PIR: ${device.pirStatus ?? 'Standby'} | Radar: ${device.radarStatus ?? 'Standby'}',
-                            style: const TextStyle(
-                              color: AppColors.textSecondary,
-                              fontSize: 10.5,
+                          Expanded(
+                            child: Text(
+                              'PIR: ${_cleanStatus(device.pirStatus)} • Radar: ${_cleanStatus(device.radarStatus)}',
+                              style: const TextStyle(
+                                color: AppColors.textSecondary,
+                                fontSize: 10.5,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
+                          const SizedBox(width: 6),
                           Text(
                             device.lastUpdated > 0
                                 ? DateFormatter.toRelative(device.lastUpdated)
-                                : 'Belum pernah update',
+                                : 'Belum update',
                             style: const TextStyle(
                               color: AppColors.textSecondary,
                               fontSize: 10,
@@ -456,8 +503,8 @@ class AnalyticsTabWidget extends StatelessWidget {
           ),
           const SizedBox(height: 14),
           _buildSpecRow('Topologi Jaringan', 'Point-to-Point LoRa (SX1278 433 MHz)'),
-          _buildSpecRow('Sensor Deteksi', 'Fusi Sensor Boolean AND: PIR (HC-SR501) & Radar Microwave (RCWL-0516)'),
-          _buildSpecRow('Edge Gateway', 'ESP32 Gateway (LoRa RX -> Wi-Fi Firebase Client)'),
+          _buildSpecRow('Sensor Deteksi', 'Fusi Boolean AND: PIR (HC-SR501) & Radar Microwave (RCWL-0516)'),
+          _buildSpecRow('Edge Gateway', 'ESP32 Gateway (LoRa RX -> Wi-Fi RTDB)'),
           _buildSpecRow('Database Cloud', 'Firebase Realtime Database (WebSocket Push)'),
           _buildSpecRow('Background Daemon', 'Android Foreground Service (mediaPlayback) 24/7'),
           _buildSpecRow('Push Notification', 'Koneksi Persisten Mandiri (Bebas FCM / Spark Tier)'),
@@ -473,15 +520,22 @@ class AnalyticsTabWidget extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(title, style: const TextStyle(color: AppColors.textSecondary, fontSize: 12)),
+          Expanded(
+            flex: 2,
+            child: Text(
+              title,
+              style: const TextStyle(color: AppColors.textSecondary, fontSize: 11.5),
+            ),
+          ),
           const SizedBox(width: 8),
-          Flexible(
+          Expanded(
+            flex: 3,
             child: Text(
               val,
               textAlign: TextAlign.end,
               style: const TextStyle(
                 color: AppColors.textPrimary,
-                fontSize: 12,
+                fontSize: 11.5,
                 fontWeight: FontWeight.w600,
               ),
             ),
