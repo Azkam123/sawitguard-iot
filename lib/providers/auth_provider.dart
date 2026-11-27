@@ -29,12 +29,14 @@ class AuthProvider extends ChangeNotifier {
       _status = AuthStatus.unauthenticated;
       _userModel = null;
     } else {
-      try {
-        _userModel = await _authService.getUserProfile(user.uid);
-      } catch (e) {
-        debugPrint('[AuthProvider] getUserProfile note: $e');
-      }
       _status = AuthStatus.authenticated;
+      // Ambil profil di latar belakang secara asinkron (tidak memblokir UI)
+      _authService.getUserProfile(user.uid).then((prof) {
+        if (prof != null) {
+          _userModel = prof;
+          notifyListeners();
+        }
+      });
     }
     notifyListeners();
   }
@@ -48,26 +50,35 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
+      debugPrint('[AuthProvider] Mengirim kredensial login ke FirebaseAuth...');
       final cred = await _authService
-          .signIn(email, password)
-          .timeout(const Duration(seconds: 15));
-      final user = cred.user;
-      if (user != null) {
-        try {
-          _userModel = await _authService.getUserProfile(user.uid);
-        } catch (_) {}
-      }
+          .signIn(email.trim(), password)
+          .timeout(const Duration(seconds: 8));
+
+      debugPrint('[AuthProvider] Login FirebaseAuth berhasil: ${cred.user?.email}');
       _status = AuthStatus.authenticated;
       notifyListeners();
+
+      // Ambil profil di latar belakang tanpa menahan navigasi
+      final uid = cred.user?.uid;
+      if (uid != null) {
+        _authService.getUserProfile(uid).then((prof) {
+          if (prof != null) {
+            _userModel = prof;
+            notifyListeners();
+          }
+        });
+      }
       return true;
     } on FirebaseAuthException catch (e) {
+      debugPrint('[AuthProvider] FirebaseAuthException: ${e.code} - ${e.message}');
       _errorMessage = _mapAuthError(e.code);
       _status = AuthStatus.unauthenticated;
       notifyListeners();
       return false;
     } catch (e) {
-      debugPrint('[AuthProvider] signIn error: $e');
-      _errorMessage = 'Gagal masuk: Periksa koneksi internet Anda atau coba lagi.';
+      debugPrint('[AuthProvider] signIn general error: $e');
+      _errorMessage = 'Gagal masuk: Periksa koneksi internet Anda atau coba lagi ($e).';
       _status = AuthStatus.unauthenticated;
       notifyListeners();
       return false;

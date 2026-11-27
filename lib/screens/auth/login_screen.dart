@@ -24,7 +24,7 @@ class _LoginScreenState extends State<LoginScreen> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (context.read<AuthProvider>().isLoggedIn) {
-        Navigator.pushReplacementNamed(context, '/dashboard');
+        Navigator.of(context).pushNamedAndRemoveUntil('/dashboard', (route) => false);
       }
     });
   }
@@ -37,11 +37,48 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
+    final email = _emailCtrl.text.trim();
+    final pass = _passCtrl.text;
+    debugPrint('[LoginScreen] Memulai proses login untuk: $email');
+
+    if (!_formKey.currentState!.validate()) {
+      debugPrint('[LoginScreen] Validasi form gagal');
+      return;
+    }
+
     final auth = context.read<AuthProvider>();
-    final ok = await auth.signIn(_emailCtrl.text, _passCtrl.text);
-    if ((ok || auth.isLoggedIn) && mounted) {
-      Navigator.pushReplacementNamed(context, '/dashboard');
+    final ok = await auth.signIn(email, pass);
+    debugPrint('[LoginScreen] Hasil auth.signIn: ok=$ok, isLoggedIn=${auth.isLoggedIn}');
+
+    if (!mounted) return;
+
+    if (ok || auth.isLoggedIn) {
+      debugPrint('[LoginScreen] Login berhasil, mengarahkan ke /dashboard...');
+      Navigator.of(context).pushNamedAndRemoveUntil('/dashboard', (route) => false);
+    } else {
+      final msg = auth.errorMessage ?? 'Gagal masuk. Periksa kembali email dan kata sandi Anda.';
+      debugPrint('[LoginScreen] Login gagal, menampilkan pesan: $msg');
+      ScaffoldMessenger.of(context).clearSnackBars();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Row(
+            children: [
+              const Icon(Icons.error_outline, color: Colors.white, size: 20),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  msg,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
+          ),
+          backgroundColor: AppColors.danger,
+          duration: const Duration(seconds: 4),
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        ),
+      );
     }
   }
 
